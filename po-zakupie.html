@@ -31,6 +31,7 @@ body{background:radial-gradient(ellipse at 86% 0%,#18394a 0,transparent 37%),#0b
 <section id="notConfigured" hidden><p class="error">Strona zwrotna została otwarta, ale serwer licencji nie jest skonfigurowany w publicznym portalu. Nie oznacza to, że płatność została potwierdzona.</p></section>
 <p><a href="./licencje.html">← Powrót do licencji</a> · <a href="./przewodnik.html">Przewodnik instalacji (20 kroków)</a> · <a href="mailto:naprawapclaptop1@gmail.com?subject=Disk%20Recovery%20PRO%20-%20problem%20z%20licencj%C4%85">Zgłoś problem z zamówieniem</a></p>
 </section></main>
+<script src="./service-runtime.js"></script>
 <script>
 (async()=>{
  const status=document.getElementById('status'), result=document.getElementById('result');
@@ -44,7 +45,7 @@ body{background:radial-gradient(ellipse at 86% 0%,#18394a 0,transparent 37%),#0b
  function saveBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
  if(!validOrderId){setStatus('Brak prawidłowego identyfikatora zamówienia SumUp lub Stripe. Nie wyświetlono klucza licencji.','error');return;}
  try{const cr=await fetch('./license-config.json',{cache:'no-store'});if(!cr.ok)throw new Error('Nie można wczytać konfiguracji portalu.');config=await cr.json();}catch(e){setStatus('Nie można sprawdzić konfiguracji serwera licencji. Skontaktuj się z pomocą.','error');document.getElementById('notConfigured').hidden=false;return;}
- const apiBase=String(config.checkoutApi||'').trim().replace(/\/+$/,'');
+ const live=await (window.DRPServiceConfig||Promise.resolve({})); const apiBase=String(live.orderApi||'').trim().replace(/\/+$/,'');
  if(!/^https:\/\//i.test(apiBase)||/(YOUR-|example\.com|localhost)/i.test(apiBase)){setStatus('Automatyczna aktywacja nie jest skonfigurowana. Nie pokazujemy kodu na podstawie samego powrotu z płatności. Skontaktuj się z pomocą.','error');document.getElementById('notConfigured').hidden=false;return;}
  let ready=null;
  for(let attempt=0;attempt<75;attempt++){

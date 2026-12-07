@@ -85,7 +85,7 @@ function renderReview(review){
 async function loadReviews(api){
   const list=byId('appReviewList');if(!list)return;
   const submit=byId('reviewSubmit');
-  if(!api){set('reviewSummary','Opinie oczekują na konfigurację serwera.');set('reviewStatus','Formularz opinii zostanie uruchomiony po podłączeniu serwera HTTPS. Nie zapisujemy opinii wyłącznie w przeglądarce.');if(submit)submit.disabled=true;return;}
+  if(!api){set('reviewSummary','Opinie chwilowo niedostępne.');set('reviewStatus','Nie można obecnie połączyć się z publicznym serwerem opinii. Spróbuj ponownie później.');if(submit)submit.disabled=true;return;}
   try{
     const response=await fetch(api+'/api/app-reviews?appId=disk-recovery-pro',{headers:{Accept:'application/json'},cache:'no-store'});
     if(!response.ok)throw new Error('HTTP '+response.status);const result=await response.json();
@@ -123,7 +123,8 @@ async function init(){
   const starPicker=initStarPicker();
   loadDownloads();
   let config={};try{const r=await fetch('./license-config.json',{cache:'no-store'});if(r.ok)config=await r.json();}catch(_){}
-  const candidate=String(config.reviewsApiUrl||config.checkoutApi||'').trim().replace(/\/+$/,'');
+  const live=await (window.DRPServiceConfig||Promise.resolve({}));
+  const candidate=String(live.reviewsApiUrl||'').trim().replace(/\/+$/,'');
   const api=/^https:\/\//i.test(candidate)?candidate:'';
   await loadReviews(api);
   const form=byId('appReviewForm');if(form){form.dataset.openedAt=String(Date.now());form.addEventListener('submit',async event=>{
