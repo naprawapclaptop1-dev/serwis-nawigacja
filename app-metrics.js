@@ -149,6 +149,8 @@ async function init(){
   }
   if(retry)retry.addEventListener('click',()=>connect(true));
   await connect();
+  // Reconnect automatically while a visible page is waiting for its service.
+  setInterval(()=>{if(!document.hidden&&!api)connect(true);},15000);
   const form=byId('appReviewForm');if(form){form.dataset.openedAt=String(Date.now());form.addEventListener('submit',async event=>{
     event.preventDefault();if(refreshing||submitting)return;if(!api){set('reviewStatus','Publiczny serwer opinii nie jest skonfigurowany.');return;}
     const nickname=String(byId('reviewNickname')?.value||'').trim();const rating=Number(byId('reviewRating')?.value||5);const text=String(byId('reviewText')?.value||'').trim();
