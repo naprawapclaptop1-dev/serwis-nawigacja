@@ -89,7 +89,7 @@ function reviewFallback(summary,message){
   const fallback=byId('reviewFallback');if(fallback)fallback.hidden=false;
   return false;
 }
-async function loadReviews(api,state){
+async function loadReviews(api,state,quiet=false){
   const list=byId('appReviewList');if(!list)return;
   const submit=byId('reviewSubmit');
   if(!api)return reviewFallback('Ocena niedostępna',state==='not-enabled'?'Publikacja opinii nie została jeszcze włączona przez administratora.':state==='not-ready'?'Serwer opinii nie jest jeszcze gotowy.':'Nie udało się potwierdzić konfiguracji lub połączenia z serwerem opinii. Możesz napisać e-mail lub ponowić próbę.');
@@ -99,10 +99,10 @@ async function loadReviews(api,state){
     if(!response.ok)throw new Error('HTTP '+response.status);const result=await response.json();
     if(!result||!Number.isInteger(result.count)||result.count<0||!Array.isArray(result.reviews)||typeof result.average!=='number'||!Number.isFinite(result.average)||result.average<0||result.average>5||(result.count>0&&result.average<1))throw new Error('Nieprawidłowa odpowiedź');
     const average=Number(result.average)||0;const filled=Math.max(0,Math.min(5,Math.round(average)));const stars='★'.repeat(filled)+'☆'.repeat(5-filled);
-    set('reviewSummary',result.count?(stars+' '+average.toFixed(2).replace('.',',')+'/5 · '+number(result.count)+' zatwierdzonych opinii'):'Brak zatwierdzonych opinii');
+    set('reviewSummary',result.count?(stars+' '+average.toFixed(2).replace('.',',')+'/5 · '+number(result.count)+(result.count===1?' zatwierdzona opinia':' zatwierdzonych opinii')):'Brak zatwierdzonych opinii');
     list.replaceChildren();for(const review of (result.reviews||[]).slice(0,30))list.append(renderReview(review));
     if(!list.childElementCount){const empty=document.createElement('p');empty.className='note';empty.textContent='Nie ma jeszcze zatwierdzonych opinii. Możesz dodać pierwszą ocenę.';list.append(empty);}
-    set('reviewStatus','Opinie są moderowane przed publikacją.');if(submit)submit.disabled=false;
+    if(!quiet)set('reviewStatus','Opinie 4–5 bez wykrytych naruszeń mogą być publikowane automatycznie. Oceny 1–3 i treści wymagające sprawdzenia czekają na moderatora.');if(submit)submit.disabled=false;
     const fallback=byId('reviewFallback');if(fallback)fallback.hidden=true;return true;
   }catch(_){return reviewFallback('Opinie chwilowo niedostępne.','Serwer opinii nie odpowiedział prawidłowo. Możesz napisać e-mail lub ponowić próbę.');}
   finally{clearTimeout(timer);}
@@ -150,7 +150,13 @@ async function init(){
   if(retry)retry.addEventListener('click',()=>connect(true));
   await connect();
   // Reconnect automatically while a visible page is waiting for its service.
-  setInterval(()=>{if(!document.hidden&&!api)connect(true);},15000);
+  setInterval(async()=>{
+    if(document.hidden||refreshing||submitting)return;
+    if(!api){await connect(true);return;}
+    refreshing=true;
+    try{if(!await loadReviews(api,'ready',true))api='';}
+    finally{refreshing=false;}
+  },15000);
   const form=byId('appReviewForm');if(form){form.dataset.openedAt=String(Date.now());form.addEventListener('submit',async event=>{
     event.preventDefault();if(refreshing||submitting)return;if(!api){set('reviewStatus','Publiczny serwer opinii nie jest skonfigurowany.');return;}
     const nickname=String(byId('reviewNickname')?.value||'').trim();const rating=Number(byId('reviewRating')?.value||5);const text=String(byId('reviewText')?.value||'').trim();
@@ -163,7 +169,7 @@ async function init(){
     try{
       const response=await fetch(api+'/api/app-reviews',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({appId:'disk-recovery-pro',nickname,rating,text,publicConsent:consent,website})});
       const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||data.detail||('HTTP '+response.status));
-      form.reset();starPicker.reset();form.dataset.openedAt=String(Date.now());set('reviewStatus','Dziękujemy. Opinia została przyjęta i oczekuje na moderację.');
+      form.reset();starPicker.reset();form.dataset.openedAt=String(Date.now());if(data.status==='approved'&&!await loadReviews(api,'ready',true))api='';set('reviewStatus',data.status==='approved'?'Dziękujemy. Opinia została opublikowana.':'Dziękujemy. Opinia została przyjęta i oczekuje na moderację.');
     }catch(error){set('reviewStatus','Nie udało się wysłać opinii: '+error.message);}
     finally{submitting=false;if(retry)retry.disabled=false;if(button)button.disabled=!api;}
   });}
