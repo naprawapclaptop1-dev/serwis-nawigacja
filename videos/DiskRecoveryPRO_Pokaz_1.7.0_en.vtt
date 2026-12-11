@@ -1,0 +1,101 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:29.811
+Welcome to Disk Recovery PRO. Learn how to download, scan, preview and safely recover files, then purchase and activate a license. This is an illustrated guide, not a live scan.
+
+2
+00:00:30.711 --> 00:01:05.388
+Download the official Setup EXE from GitHub Releases. Verify its SHA-256 checksum. Follow the installer. If antivirus reports a threat, stop and investigate; do not disable protection.
+
+3
+00:01:06.288 --> 00:01:38.446
+Select the source and destination. The destination must be a different physical disk, not just another partition. Check the name, capacity and drive letter; refresh if unsure.
+
+4
+00:01:39.346 --> 00:02:15.338
+Several drive letters can belong to one physical disk. Do not bypass mapping warnings. Refresh and verify both devices. For valuable data or physical faults, consider sector imaging.
+
+5
+00:02:16.238 --> 00:02:50.589
+Quick scan is for initial inspection; full scan may take hours. Verify source and destination. Use STOP to cancel. Never format a drive containing important data.
+
+6
+00:02:51.489 --> 00:03:26.283
+Watch progress, speed, ETA and the log. The map shows read coverage, not SMART health or successful recovery. Resume only if the saved source and destination still match.
+
+7
+00:03:27.183 --> 00:04:01.006
+Inspect file names, types, sizes, status and offsets. Filter and preview supported files. A candidate may be incomplete; verify recovered files before finishing.
+
+8
+00:04:01.906 --> 00:04:30.251
+Select files and recover to a folder on another physical drive with sufficient space. Never write recovered data to the source. Open sample files and retain the report.
+
+9
+00:04:31.151 --> 00:05:03.017
+For unstable media, image to another drive before repairs. Do not format or repair blindly. Stop intensive scanning if the disk clicks, disconnects or deteriorates; consider professional recovery.
+
+10
+00:05:03.917 --> 00:05:38.783
+Diagnostics depend on Windows, controllers and drivers. Missing readings do not mean zero temperature or a healthy disk. CPU, GPU, RAM and SMART tests are preliminary; protect data first.
+
+11
+00:05:39.683 --> 00:06:16.074
+The FREE period lasts 365 days from first launch. License plans shown: PLN 149 for one year, PLN 299 for three years, PLN 499 lifetime. Confirm plan and amount on SumUp before paying.
+
+12
+00:06:16.974 --> 00:06:55.756
+For the annual plan, use the displayed SumUp QR code QIVKPWN7 or the license page link. Verify plan, amount and recipient before payment. Keep the receipt.
+
+13
+00:06:56.656 --> 00:07:31.106
+For the three-year plan, use QR code Q4Y1U5HW. Verify the PLN 299 amount on SumUp before paying. Do not mix up plans; keep your receipt.
+
+14
+00:07:32.006 --> 00:08:05.193
+For the lifetime plan, use QR code QUZ2PHGU. Check the PLN 499 one-time price on SumUp. Scanning the QR code alone does not charge you; confirm payment yourself.
+
+15
+00:08:06.093 --> 00:08:48.401
+After payment, return to the license page and choose Send payment details. Review your account login, delivery email, plan and transaction ID. Send the email yourself; the administrator verifies payment manually.
+
+16
+00:08:49.301 --> 00:09:33.648
+After payment verification, the administrator sends a signed .drplic file and, where supported, a DRP1 activation code. Check your email and spam folder. Keep the license private.
+
+17
+00:09:34.548 --> 00:10:15.839
+The administrator uses the local license generator, enters the customer login and email, selects the paid term and generates a signed license. Never publish or distribute the private signing key or Admin folder.
+
+18
+00:10:16.739 --> 00:10:58.254
+Open the license status in the app. Choose LOAD FILE for .drplic or ENTER CODE for a complete DRP1 code. Do not enter it into the owner password field. Verify the plan and expiration date.
+
+19
+00:10:59.154 --> 00:11:34.000
+Before installation, verify the official release and checksum. If antivirus flags the file, do not disable protection or add exclusions. Investigate. Physically destroyed or overwritten data cannot be recovered.
+
+20
+00:11:34.900 --> 00:12:04.206
+Download, verify source and separate destination, scan, review and recover to another drive. Save the report and inspect the files. Licenses are issued after payment verification. Thank you.
+
+21
+00:12:05.400 --> 00:12:08.300
+To report an error, click REPORT ERROR in the app or installer.
+
+22
+00:12:08.300 --> 00:12:11.100
+Describe the issue and save a TXT report or safe ZIP package.
+
+23
+00:12:11.100 --> 00:12:14.000
+The default mail app opens first; browser mail is the fallback.
+
+24
+00:12:14.000 --> 00:12:17.100
+Review the report and remove private data. Never send passwords or license keys.
+
+25
+00:12:17.100 --> 00:12:20.200
+Email is not sent automatically. Review it and click Send yourself.
