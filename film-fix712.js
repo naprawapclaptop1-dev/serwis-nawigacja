@@ -16,29 +16,31 @@ function mount(doc){const video=doc.querySelector('video'), host=doc.querySelect
  const lang=doc.documentElement.lang==='en'?'en':'pl';const tr=lang==='en';
  const t=(pl,en)=>tr?en:pl;const q=s=>host.querySelector(s);
  const talk=q('[data-speak]'), select=q('[data-voice]'), volume=q('[data-volume]'), captions=q('[data-captions]'), text=q('[data-caption-text]'), panel=q('[data-caption-panel]'), status=q('[data-status]'), progress=q('progress'), transcript=q('ol');
- const synth=root.speechSynthesis;let enabled=false,voice=null,last=-2,shown=-2,blocked=false,utterance=null,epoch=0;
+ const synth=root.speechSynthesis;let enabled=true,voice=null,last=-2,shown=-2,blocked=false,utterance=null,epoch=0;
  function message(a,b){status.textContent=t(a,b);}
  function cancel(){epoch++;if(utterance){utterance=null;synth.cancel();}last=-2;}
- function voices(){if(!synth)return;const current=select.value;const list=pickVoices(synth.getVoices(),lang);select.replaceChildren();for(const v of list){const opt=doc.createElement('option');opt.value=v.voiceURI;opt.textContent=v.name+(v.localService?' · '+t('lokalny','local'):' · online');select.append(opt);}if(list.some(v=>v.voiceURI===current))select.value=current;voice=list.find(v=>v.voiceURI===select.value)||list[0]||null;select.disabled=!voice;talk.disabled=!voice; if(!voice){enabled=false;cancel();talk.setAttribute('aria-pressed','false');talk.textContent=t('Włącz lektora','Enable narration');message('Brak polskiego głosu. Dodaj głos w Windows lub sprawdź Microsoft Edge.','No English voice available. Install a system voice.');}else if(!enabled)message('Wybierz głos i włącz lektora. Głosy Natural / Neural są preferowane, jeśli dostępne.','Select a voice and enable narration. Natural / Neural voices are preferred if available.');}
+ function syncButton(){talk.setAttribute('aria-pressed',String(enabled));talk.textContent=enabled?t('Wycisz lektora','Mute narration'):t('Przywróć głos','Unmute narration');}
+ function voices(){if(!synth)return;const current=select.value,oldVoice=voice;const list=pickVoices(synth.getVoices(),lang);select.replaceChildren();for(const v of list){const opt=doc.createElement('option');opt.value=v.voiceURI;opt.textContent=v.name+(v.localService?' · '+t('lokalny','local'):' · online');select.append(opt);}if(list.some(v=>v.voiceURI===current))select.value=current;voice=list.find(v=>v.voiceURI===select.value)||list[0]||null;select.disabled=!voice;talk.disabled=!voice;syncButton();if(!voice){cancel();message('Brak polskiego głosu. Dodaj głos w Windows lub sprawdź Microsoft Edge. Napisy nadal działają.','No English voice available. Install a system voice. Captions remain available.');}else{if(!oldVoice||oldVoice.voiceURI!==voice.voiceURI)cancel();message(enabled?'Lektor uruchamia się automatycznie razem z filmem.':'Lektor wyciszony.',enabled?'Narration starts automatically with the video.':'Narration muted.');update();}}
+
  function update(){const now=video.currentTime||0,idx=activeAt(segments[lang],now);progress.value=video.duration>0?Math.min(100,now/video.duration*100):0;
  if(idx!==shown){shown=idx;text.textContent=idx>=0?segments[lang][idx][2]:t('','');}
  if(!enabled||!voice||video.paused||video.ended||video.seeking||blocked||video.readyState<3)return;
  if(idx===last)return;cancel();last=idx;if(idx<0)return;
  const [a,b,line]=segments[lang][idx];const remaining=(b-now)/video.playbackRate;if(remaining<.7)return;
  const u=new root.SpeechSynthesisUtterance(line);u.lang=voice.lang;u.voice=voice;u.volume=Number(volume.value)/100;u.rate=Math.min(1.5,Math.max(.7,video.playbackRate*1.03));const generation=epoch;utterance=u;
- u.onend=()=>{if(generation===epoch)utterance=null;};u.onerror=()=>{if(generation!==epoch)return;utterance=null;enabled=false;talk.setAttribute('aria-pressed','false');talk.textContent=t('Włącz lektora','Enable narration');message('Nie udało się odtworzyć głosu. Wybierz inny polski głos.','Narration failed. Select another English voice.');};synth.speak(u);
+ u.onend=()=>{if(generation===epoch)utterance=null;};u.onerror=()=>{if(generation!==epoch)return;utterance=null;enabled=false;syncButton();message('Nie udało się odtworzyć głosu. Wybierz inny polski głos lub przywróć głos.','Narration failed. Select another English voice or unmute narration.');};synth.speak(u);
  }
  function stop(){blocked=true;cancel();}function resume(){blocked=false;update();}
- talk.addEventListener('click',()=>{if(!voice)return;enabled=!enabled;cancel();talk.setAttribute('aria-pressed',String(enabled));talk.textContent=enabled?t('Wyłącz lektora','Disable narration'):t('Włącz lektora','Enable narration');message(enabled?'Lektor włączony. Synchronizacja według fragmentów tekstu.':'Lektor wyłączony.',enabled?'Narration enabled. Approximate segment synchronization.':'Narration disabled.');if(enabled){blocked=false;if(video.paused)video.play().catch(()=>{});update();}});
+ talk.addEventListener('click',()=>{if(!voice)return;enabled=!enabled;cancel();syncButton();message(enabled?'Lektor aktywny podczas odtwarzania filmu.':'Lektor wyciszony.',enabled?'Narration active during playback.':'Narration muted.');if(enabled)update();});
  select.addEventListener('change',()=>{voice=pickVoices(synth.getVoices(),lang).find(v=>v.voiceURI===select.value)||null;cancel();update();});volume.addEventListener('change',()=>{cancel();update();});captions.addEventListener('change',()=>{panel.hidden=!captions.checked;});
  for(const event of ['pause','waiting','seeking','ended','error','emptied'])video.addEventListener(event,stop);
- for(const event of ['playing','seeked','canplay'])video.addEventListener(event,resume);
+ for(const event of ['play','playing','seeked','canplay'])video.addEventListener(event,resume);
  video.addEventListener('ratechange',()=>{cancel();update();});video.addEventListener('timeupdate',update);video.addEventListener('loadedmetadata',update);
  // Native captions are opt-in only; default is the independent reading panel.
  for(const track of Array.from(video.textTracks||[]))track.mode='disabled';
  for(const [a,b,line] of original[lang]){const li=doc.createElement('li'),jump=doc.createElement('button');jump.type='button';jump.textContent=Math.floor(a/60)+':'+String(Math.floor(a%60)).padStart(2,'0');jump.addEventListener('click',()=>{video.currentTime=a;video.play().catch(()=>{});});li.append(jump,doc.createTextNode(' '+line));transcript.append(li);}
  if(synth&&root.SpeechSynthesisUtterance){voices();synth.addEventListener('voiceschanged',voices);}else{talk.disabled=true;select.disabled=true;message('Ta przeglądarka nie obsługuje lektora. Napisy nadal działają.','This browser does not support narration. Captions remain available.');}
- root.addEventListener('pagehide',()=>{enabled=false;cancel();});update();
+ root.addEventListener('pagehide',()=>{stop();});root.addEventListener('pageshow',()=>{if(!video.paused)resume();});update();
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={segments,original,activeAt,pickVoices};else mount(root.document);
 })(typeof window!=='undefined'?window:globalThis);
