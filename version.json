@@ -1,7 +1,7 @@
 {
-  "version": "1.9.343",
-  "installer": "https://github.com/naprawapclaptop1-dev/serwis-nawigacja/releases/download/v1.9.343/DiskRecoveryPRO_Setup.exe",
-  "updatePackage": "https://github.com/naprawapclaptop1-dev/serwis-nawigacja/releases/download/v1.9.343/DiskRecoveryPRO_Setup.exe",
-  "sha256": "59070196408338ccf7150a4aa0bd4ab8dc17dd16f0cacc9ed0986be9c813c50c",
+  "version": "1.9.344",
+  "installer": "https://github.com/naprawapclaptop1-dev/serwis-nawigacja/releases/download/v1.9.344/DiskRecoveryPRO_Setup.exe",
+  "updatePackage": "https://github.com/naprawapclaptop1-dev/serwis-nawigacja/releases/download/v1.9.344/DiskRecoveryPRO_Setup.exe",
+  "sha256": "ce227124b52e952fbeb5e40296fcfd8837c60326f02faf76bd68e9dfa0de97da",
   "updateMode": "verified-installer-exe"
 }
