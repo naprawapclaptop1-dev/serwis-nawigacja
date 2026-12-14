@@ -3,3 +3,5 @@
 .film-text712[hidden]{display:none!important}
 
 .film-wide712 .video-card video{max-height:min(62vh,760px);object-fit:contain}.film-wide712 h1{margin-top:22px}.film-wide712 .video-card{margin-top:16px}@media(max-width:600px){.film-wide712 .video-card video{max-height:none}}
+
+/* FIX738 */ [data-caption-panel]{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}[data-caption-text]{min-width:0;overflow-wrap:anywhere;white-space:normal}[data-caption-panel][hidden]{display:none}
