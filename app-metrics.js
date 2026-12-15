@@ -165,21 +165,59 @@ async function checkLocalInstaller(file,expected,subtle){
   const actual=Array.from(new Uint8Array(await subtle.digest('SHA-256',buffer)),b=>b.toString(16).padStart(2,'0')).join('');
   return {actual,match:actual===wanted};
 }
+// FIX746: import exactly one publisher checksum record. No remote request.
+function parseInstallerChecksumRecord(value){
+  const text=String(value??'').replace(/^\uFEFF/,'');
+  const match=text.match(/^([a-fA-F0-9]{64}) (?: |\*)DiskRecoveryPRO_Setup\.exe(?:\r?\n)?$/);
+  return match&&match[0]===text?match[1].toLowerCase():null;
+}
+async function readInstallerChecksumFile(file){
+  if(!file||!Number.isSafeInteger(file.size)||file.size<=0||file.size>4096)
+    throw new Error('Wybierz niepusty plik sumy do 4 KiB.');
+  const bytes=await file.arrayBuffer();
+  if(bytes.byteLength!==file.size)throw new Error('Niepełny odczyt pliku sumy.');
+  const sha=parseInstallerChecksumRecord(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+  if(!sha)throw new Error('Plik musi zawierać jedną sumę SHA-256 dla DiskRecoveryPRO_Setup.exe.');
+  return sha;
+}
 function initLocalInstallerCheck(){
   const form=byId('localShaForm'),file=byId('localShaFile'),expected=byId('localShaExpected'),button=byId('localShaButton'),result=byId('localShaResult');
   if(!form||!file||!expected||!button||!result)return;
-  let revision=0,busy=false;
-  function reset(){revision++;result.textContent='Wybierz plik i wklej sumę z tego samego wydania.';}
-  file.addEventListener('change',reset);expected.addEventListener('input',reset);
+  const checksum=byId('localShaChecksumFile'),importStatus=byId('localShaImportStatus');
+  let revision=0,busy=false,importRevision=0,importBusy=false;
+  function refreshButton(){button.disabled=busy||importBusy;}
+  function reset(){revision++;result.textContent='Wybierz plik i sumę z tego samego wydania.';}
+  file.addEventListener('change',reset);
+  expected.addEventListener('input',()=>{
+    importRevision++;importBusy=false;refreshButton();reset();
+    if(checksum)checksum.value='';
+    if(importStatus)importStatus.textContent='Suma wprowadzona ręcznie.';
+  });
+  if(checksum&&importStatus)checksum.addEventListener('change',async()=>{
+    const chosen=checksum.files[0],run=++importRevision;
+    expected.value='';reset();importBusy=!!chosen;refreshButton();
+    if(!chosen){importStatus.textContent='Nie wybrano pliku sumy.';return;}
+    importStatus.textContent='Odczytuję plik sumy lokalnie…';
+    try{
+      const sha=await readInstallerChecksumFile(chosen);
+      if(run!==importRevision)return;
+      expected.value=sha;reset();
+      importStatus.textContent='Wczytano sumę instalatora. Upewnij się, że plik TXT pochodzi z tego samego oficjalnego wydania.';
+    }catch(error){
+      if(run===importRevision)importStatus.textContent='Odrzucono plik sumy: '+error.message;
+    }finally{
+      if(run===importRevision){importBusy=false;refreshButton();checksum.value='';}
+    }
+  });
   form.addEventListener('submit',async event=>{
-    event.preventDefault();if(busy)return;
-    const run=++revision;busy=true;button.disabled=true;
+    event.preventDefault();if(busy||importBusy)return;
+    const run=++revision;busy=true;refreshButton();
     result.textContent='Obliczam SHA-256 lokalnie…';
     try{
       const data=await checkLocalInstaller(file.files[0],expected.value,globalThis.crypto?.subtle);
       if(run===revision)result.textContent=(data.match?'ZGODNA suma z podaną wartością.':'NIEZGODNA suma – nie uruchamiaj pliku.')+' SHA-256: '+data.actual;
     }catch(error){if(run===revision)result.textContent='Nie można sprawdzić: '+error.message;}
-    finally{busy=false;button.disabled=false;}
+    finally{busy=false;refreshButton();}
   });
 }
 
