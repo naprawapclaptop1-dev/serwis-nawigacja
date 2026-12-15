@@ -13,11 +13,14 @@ function compareTags(a,b){
   for(let i=0;i<Math.max(pa.length,pb.length);i++){const d=(pa[i]||0)-(pb[i]||0);if(d)return d;}
   return 0;
 }
+// FIX744: accept only the canonical asset path of the declared stable release.
+const releaseBase=tag=>typeof tag==='string'&&/^v\d+\.\d+\.\d+$/.test(tag)?'https://github.com/'+REPO+'/releases/download/'+tag+'/':'';
+const exactAsset=(tag,url,name)=>!!releaseBase(tag)&&url===releaseBase(tag)+name;
 function installerAsset(release){
-  return (release.assets||[]).find(asset=>String(asset.name||'').toLowerCase()==='diskrecoverypro_setup.exe' && /^https:\/\/github\.com\//i.test(asset.browser_download_url||''));
+  return (release.assets||[]).find(asset=>String(asset.name||'').toLowerCase()==='diskrecoverypro_setup.exe' && (/^https:\/\/github\.com\//i.test(asset.browser_download_url||'') && exactAsset(release.tag_name,asset.browser_download_url,'DiskRecoveryPRO_Setup.exe')));
 }
 function installerHashAsset(release){
-  return (release.assets||[]).find(asset=>String(asset.name||'').toLowerCase()==='diskrecoverypro_setup.sha256.txt' && /^https:\/\/github\.com\//i.test(asset.browser_download_url||''));
+  return (release.assets||[]).find(asset=>String(asset.name||'').toLowerCase()==='diskrecoverypro_setup.sha256.txt' && (/^https:\/\/github\.com\//i.test(asset.browser_download_url||'') && exactAsset(release.tag_name,asset.browser_download_url,'DiskRecoveryPRO_Setup.sha256.txt')));
 }
 // FIX743: expose a checksum only when both asset URLs belong to the same exact release.
 function showVerifiedHash(latest){
@@ -32,41 +35,42 @@ function showVerifiedHash(latest){
   set('installerHashStatus',valid?'Suma kontrolna i instalator dotyczą wydania '+tag+'.':'Nie potwierdzono sumy dla tego samego wydania. Sprawdź oficjalną stronę wydania.');
 }
 function showMetrics(data,stale=false){
-  showVerifiedHash(data.latest);
-  set('installerDownloads',number(data.total));
-  set('latestDownloads',data.latest?number(data.latest.count)+' · '+data.latest.tag:'Brak publicznego instalatora');
-  set('downloadCounterStatus',stale?'Dane z ostatniego zapisu · GitHub chwilowo nie odpowiada.':'Dane z GitHub Releases · liczba pobrań, nie liczba unikalnych instalacji.');
-  if(data.latest&&data.latest.url){
-    for(const link of document.querySelectorAll('[data-download-installer]')){
-      link.href=data.latest.url;
-      link.setAttribute('data-release-tag',data.latest.tag);
-      link.setAttribute('aria-label','Pobierz oficjalny instalator Disk Recovery PRO '+data.latest.tag);
-    }
+  const latest=data.latest;
+  const valid=!!latest&&exactAsset(latest.tag,latest.url,'DiskRecoveryPRO_Setup.exe');
+  const hashValid=valid&&exactAsset(latest.tag,latest.shaUrl,'DiskRecoveryPRO_Setup.sha256.txt');
+  showVerifiedHash(valid?latest:null);
+  set('installerDownloads',Number.isFinite(data.total)?number(data.total):'Niedostępne');
+  set('latestDownloads',valid?number(latest.count)+' · '+latest.tag:'Brak potwierdzonego publicznego instalatora');
+  set('downloadCounterStatus',stale?'Dane z ostatniego zapisu · wersja może nie być aktualna.':'Dane z GitHub Releases · liczba pobrań, nie liczba unikalnych instalacji.');
+  for(const link of document.querySelectorAll('[data-download-installer]')){
+    link.href=valid?latest.url:'https://github.com/'+REPO+'/releases/latest';
+    if(valid)link.setAttribute('data-release-tag',latest.tag);else link.removeAttribute('data-release-tag');
+    link.setAttribute('aria-label',valid?'Pobierz oficjalny instalator Disk Recovery PRO '+latest.tag:'Otwórz oficjalną stronę najnowszego wydania Disk Recovery PRO');
   }
-  if(data.latest&&data.latest.shaUrl){
-    for(const link of document.querySelectorAll('[data-download-sha256]')){
-      link.href=data.latest.shaUrl;
-      link.setAttribute('data-release-tag',data.latest.tag);
-      link.setAttribute('aria-label','Sprawdź SHA-256 instalatora Disk Recovery PRO '+data.latest.tag);
-    }
+  for(const link of document.querySelectorAll('[data-download-sha256]')){
+    link.hidden=!hashValid;
+    if(hashValid){link.href=latest.shaUrl;link.setAttribute('data-release-tag',latest.tag);link.setAttribute('aria-label','Sprawdź SHA-256 instalatora Disk Recovery PRO '+latest.tag);}
+    else{link.removeAttribute('href');link.removeAttribute('data-release-tag');link.removeAttribute('aria-label');}
   }
 }
 function loadCached(){
-  try{const cached=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');if(cached&&cached.savedAt&&Date.now()-cached.savedAt<7*24*60*60*1000&&Number.isFinite(cached.total)&&Object.prototype.hasOwnProperty.call(cached,'latest')){showMetrics(cached,Date.now()-cached.savedAt>=CACHE_TTL);return cached;} }catch(_){}
+  try{const cached=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');if(cached&&Number.isFinite(cached.savedAt)&&cached.savedAt>0&&Date.now()>=cached.savedAt&&Date.now()-cached.savedAt<7*24*60*60*1000&&Number.isSafeInteger(cached.total)&&cached.total>=0&&Object.prototype.hasOwnProperty.call(cached,'latest')){showMetrics(cached,Date.now()-cached.savedAt>=CACHE_TTL);return cached;} }catch(_){}
   return null;
 }
 async function fetchReleases(){
   const all=[];
-  for(let page=1;page<=10;page++){
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
+  try{for(let page=1;page<=10;page++){
     const response=await fetch('https://api.github.com/repos/'+REPO+'/releases?per_page=100&page='+page,{
       headers:{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},
-      cache:'default'
+      cache:'default',signal:controller.signal,credentials:'omit',redirect:'error'
     });
     if(!response.ok)throw new Error('GitHub HTTP '+response.status);
     const rows=await response.json();if(!Array.isArray(rows))throw new Error('Nieprawidłowa odpowiedź GitHub API');
     all.push(...rows);if(rows.length<100)break;
   }
   return all;
+  }finally{clearTimeout(timer);}
 }
 async function loadDownloads(){
   const old=loadCached();
@@ -81,7 +85,8 @@ async function loadDownloads(){
     const data={total,latest:latestRelease&&latestAsset?{tag:latestRelease.tag_name,count:Math.max(0,Number(latestAsset.download_count)||0),url:latestAsset.browser_download_url,shaUrl:latestHash?latestHash.browser_download_url:''}:null,savedAt:Date.now()};
     showMetrics(data,false);try{localStorage.setItem(CACHE_KEY,JSON.stringify(data));}catch(_){}
   }catch(_){
-    if(old)return;
+    if(old){showMetrics(old,true);return;}
+    showMetrics({total:null,latest:null});
     set('installerDownloads','Niedostępne');set('latestDownloads','Statystyka chwilowo niedostępna');
     set('downloadCounterStatus','Nie udało się pobrać danych z GitHub Releases. Spróbuj ponownie później.');
   }
