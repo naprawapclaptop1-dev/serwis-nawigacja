@@ -19,7 +19,20 @@ function installerAsset(release){
 function installerHashAsset(release){
   return (release.assets||[]).find(asset=>String(asset.name||'').toLowerCase()==='diskrecoverypro_setup.sha256.txt' && /^https:\/\/github\.com\//i.test(asset.browser_download_url||''));
 }
+// FIX743: expose a checksum only when both asset URLs belong to the same exact release.
+function showVerifiedHash(latest){
+  const tag=latest&&latest.tag;
+  const base=typeof tag==='string'&&/^v\d+\.\d+\.\d+$/.test(tag)?'https://github.com/'+REPO+'/releases/download/'+tag+'/':'';
+  const valid=!!base&&latest.url===base+'DiskRecoveryPRO_Setup.exe'&&latest.shaUrl===base+'DiskRecoveryPRO_Setup.sha256.txt';
+  for(const link of document.querySelectorAll('[data-verified-sha256]')){
+    link.hidden=!valid;
+    if(valid){link.href=latest.shaUrl;link.textContent='Pobierz sumę SHA-256 · '+tag;}
+    else{link.removeAttribute('href');link.textContent='Pobierz sumę SHA-256';}
+  }
+  set('installerHashStatus',valid?'Suma kontrolna i instalator dotyczą wydania '+tag+'.':'Nie potwierdzono sumy dla tego samego wydania. Sprawdź oficjalną stronę wydania.');
+}
 function showMetrics(data,stale=false){
+  showVerifiedHash(data.latest);
   set('installerDownloads',number(data.total));
   set('latestDownloads',data.latest?number(data.latest.count)+' · '+data.latest.tag:'Brak publicznego instalatora');
   set('downloadCounterStatus',stale?'Dane z ostatniego zapisu · GitHub chwilowo nie odpowiada.':'Dane z GitHub Releases · liczba pobrań, nie liczba unikalnych instalacji.');
