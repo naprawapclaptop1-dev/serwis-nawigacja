@@ -148,7 +148,43 @@ function initStarPicker(){
   }
   update(selected);return {reset:()=>update(5)};
 }
+
+// FIX745: local checksum comparison. No network request or file upload.
+function parseLocalExpectedSha(value){
+  const match=String(value||'').trim().match(/^([a-fA-F0-9]{64})$/);
+  return match?match[1].toLowerCase():null;
+}
+async function checkLocalInstaller(file,expected,subtle){
+  const wanted=parseLocalExpectedSha(expected);
+  if(!wanted)throw new Error('Wklej dokładnie 64 znaki SHA-256 z właściwego wydania.');
+  if(!file||!Number.isSafeInteger(file.size)||file.size<=0)throw new Error('Wybierz niepusty plik.');
+  if(file.size>256*1024*1024)throw new Error('Limit przeglądarki: 256 MiB. Użyj PowerShell.');
+  if(!subtle||typeof subtle.digest!=='function')throw new Error('Brak Web Crypto. Użyj PowerShell.');
+  const buffer=await file.arrayBuffer();
+  if(buffer.byteLength!==file.size)throw new Error('Niepełny odczyt pliku.');
+  const actual=Array.from(new Uint8Array(await subtle.digest('SHA-256',buffer)),b=>b.toString(16).padStart(2,'0')).join('');
+  return {actual,match:actual===wanted};
+}
+function initLocalInstallerCheck(){
+  const form=byId('localShaForm'),file=byId('localShaFile'),expected=byId('localShaExpected'),button=byId('localShaButton'),result=byId('localShaResult');
+  if(!form||!file||!expected||!button||!result)return;
+  let revision=0,busy=false;
+  function reset(){revision++;result.textContent='Wybierz plik i wklej sumę z tego samego wydania.';}
+  file.addEventListener('change',reset);expected.addEventListener('input',reset);
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();if(busy)return;
+    const run=++revision;busy=true;button.disabled=true;
+    result.textContent='Obliczam SHA-256 lokalnie…';
+    try{
+      const data=await checkLocalInstaller(file.files[0],expected.value,globalThis.crypto?.subtle);
+      if(run===revision)result.textContent=(data.match?'ZGODNA suma z podaną wartością.':'NIEZGODNA suma – nie uruchamiaj pliku.')+' SHA-256: '+data.actual;
+    }catch(error){if(run===revision)result.textContent='Nie można sprawdzić: '+error.message;}
+    finally{busy=false;button.disabled=false;}
+  });
+}
+
 async function init(){
+  initLocalInstallerCheck();
   const starPicker=initStarPicker();
   loadDownloads();
   let api='', refreshing=false, submitting=false;
