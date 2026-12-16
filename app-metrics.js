@@ -180,13 +180,57 @@ async function readInstallerChecksumFile(file){
   if(!sha)throw new Error('Plik musi zawierać jedną sumę SHA-256 dla DiskRecoveryPRO_Setup.exe.');
   return sha;
 }
+// FIX747: local plain-text evidence of the comparison, not a proof of authenticity.
+function formatLocalShaReport(fileName,size,expected,actual,checkedAt){
+  const wanted=parseLocalExpectedSha(expected),computed=parseLocalExpectedSha(actual);
+  if(!wanted||!computed||!Number.isSafeInteger(size)||size<=0||size>256*1024*1024)
+    throw new Error('Nieprawidłowe dane raportu.');
+  const time=new Date(checkedAt);
+  if(!Number.isFinite(time.getTime()))throw new Error('Nieprawidłowa data raportu.');
+  const base=String(fileName||'').split(/[\\/]/).pop()||'';
+  const safeName=Array.from(base.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]/g,'_').trim()).slice(0,240).join('')||'(bez nazwy)';
+  return [
+    'DISK RECOVERY PRO — RAPORT LOKALNEJ WERYFIKACJI SHA-256',
+    'Data UTC: '+time.toISOString(),
+    'Plik: '+safeName,
+    'Rozmiar (bajty): '+size,
+    'Oczekiwana suma SHA-256: '+wanted,
+    'Obliczona suma SHA-256: '+computed,
+    'Wynik: '+(wanted===computed?'ZGODNA Z PODANĄ SUMĄ':'NIEZGODNA — NIE URUCHAMIAJ PLIKU'),
+    'Raport porównuje wartości. Nie potwierdza samodzielnie autentyczności źródła, podpisu cyfrowego ani bezpieczeństwa pliku.',
+    'Plik i raport przetwarzane lokalnie; nie zostały przesłane przez ten panel.',
+    ''
+  ].join('\r\n');
+}
+function downloadLocalShaReport(report){
+  const blob=new Blob(['\uFEFF',report],{type:'text/plain;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  let link;
+  try{
+    link=document.createElement('a');
+    link.href=url;link.download='DiskRecoveryPRO_Raport_SHA256.txt';
+    document.body.appendChild(link);link.click();
+  }finally{
+    try{if(link)link.remove();}finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  }
+}
 function initLocalInstallerCheck(){
   const form=byId('localShaForm'),file=byId('localShaFile'),expected=byId('localShaExpected'),button=byId('localShaButton'),result=byId('localShaResult');
   if(!form||!file||!expected||!button||!result)return;
   const checksum=byId('localShaChecksumFile'),importStatus=byId('localShaImportStatus');
-  let revision=0,busy=false,importRevision=0,importBusy=false;
+  const reportButton=byId('localShaReportButton'),reportStatus=byId('localShaReportStatus');
+  let revision=0,busy=false,importRevision=0,importBusy=false,report='';
   function refreshButton(){button.disabled=busy||importBusy;}
-  function reset(){revision++;result.textContent='Wybierz plik i sumę z tego samego wydania.';}
+  function clearReport(){
+    report='';if(reportButton)reportButton.disabled=true;if(reportStatus)reportStatus.textContent='';
+  }
+  function reset(){revision++;clearReport();result.textContent='Wybierz plik i sumę z tego samego wydania.';}
+  clearReport();
+  if(reportButton)reportButton.addEventListener('click',()=>{
+    if(!report||busy||importBusy)return;
+    try{downloadLocalShaReport(report);if(reportStatus)reportStatus.textContent='Przekazano raport do pobrania przez przeglądarkę.';}
+    catch(error){if(reportStatus)reportStatus.textContent='Nie można pobrać raportu: '+error.message;}
+  });
   file.addEventListener('change',reset);
   expected.addEventListener('input',()=>{
     importRevision++;importBusy=false;refreshButton();reset();
@@ -211,12 +255,17 @@ function initLocalInstallerCheck(){
   });
   form.addEventListener('submit',async event=>{
     event.preventDefault();if(busy||importBusy)return;
-    const run=++revision;busy=true;refreshButton();
+    const run=++revision;busy=true;clearReport();refreshButton();
+    const selectedFile=file.files[0],expectedSnapshot=expected.value;
     result.textContent='Obliczam SHA-256 lokalnie…';
     try{
-      const data=await checkLocalInstaller(file.files[0],expected.value,globalThis.crypto?.subtle);
-      if(run===revision)result.textContent=(data.match?'ZGODNA suma z podaną wartością.':'NIEZGODNA suma – nie uruchamiaj pliku.')+' SHA-256: '+data.actual;
-    }catch(error){if(run===revision)result.textContent='Nie można sprawdzić: '+error.message;}
+      const data=await checkLocalInstaller(selectedFile,expectedSnapshot,globalThis.crypto?.subtle);
+      if(run===revision){
+        report=formatLocalShaReport(selectedFile.name,selectedFile.size,expectedSnapshot,data.actual,new Date());
+        result.textContent=(data.match?'ZGODNA suma z podaną wartością.':'NIEZGODNA suma – nie uruchamiaj pliku.')+' SHA-256: '+data.actual;
+        if(reportButton)reportButton.disabled=false;
+      }
+    }catch(error){if(run===revision){clearReport();result.textContent='Nie można sprawdzić: '+error.message;}}
     finally{busy=false;refreshButton();}
   });
 }
