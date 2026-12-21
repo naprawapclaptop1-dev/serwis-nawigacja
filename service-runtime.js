@@ -10,10 +10,17 @@
     try{
       const c=await get(configUrl+'?t='+Date.now());if(c.schema!==1||c.product!=='DiskRecoveryPRO')return disabled;
       const base=origin(c.origin);if(!base)return disabled;
-      const s=await get(base+'/api/service-status');if(s.service!=='DiskRecoveryPRO.LicenseService'||s.schema!==1)return disabled;
-      const review=c.reviews===true&&s.reviewsReady===true;
-      const checkout=c.checkout===true&&s.checkoutReady===true;
-      return {reviewsState:review?'ready':c.reviews===true?'not-ready':'not-enabled',reviewsApiUrl:review?base:'',checkoutApi:checkout?base:'',orderApi:c.checkout===true?base:'',checkoutReady:checkout};
+      // FIX751: a distinct checkout host must not replace the review worker.
+      const checkoutBase=Object.prototype.hasOwnProperty.call(c,'checkoutOrigin')?origin(c.checkoutOrigin):base;
+      const status=async(endpoint)=>{try{const s=await get(endpoint+'/api/service-status');return s.service==='DiskRecoveryPRO.LicenseService'&&s.schema===1?s:null;}catch(_){return null;}};
+      const reviewPromise=c.reviews===true?status(base):Promise.resolve(null);
+      const paymentPromise=c.checkout===true&&checkoutBase?(checkoutBase===base&&c.reviews===true?reviewPromise:status(checkoutBase)):Promise.resolve(null);
+      const [s,payment]=await Promise.all([reviewPromise,paymentPromise]);
+      const review=c.reviews===true&&s!==null&&s.reviewsReady===true;
+      const checkoutAvailable=s=>s!==null&&s.checkoutReady===true;
+      const checkout=c.checkout===true&&checkoutAvailable(payment);
+      // Order lookup on a configured payment origin remains available during temporary readiness failures.
+      return {reviewsState:review?'ready':c.reviews===true?'not-ready':'not-enabled',reviewsApiUrl:review?base:'',checkoutApi:checkout?checkoutBase:'',orderApi:c.checkout===true&&checkoutBase&&payment!==null?checkoutBase:'',checkoutReady:checkout};
     }catch(_){return disabled;}
   }
   window.DRPRefreshServiceConfig=refresh;

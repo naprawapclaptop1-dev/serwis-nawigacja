@@ -5,7 +5,7 @@
 </style></head><body><main class="wrap"><div class="top"><h1>Moderacja opinii aplikacji</h1><a href="./index.html">← Portal Disk Recovery PRO</a></div><p class="muted">Panel właściciela. Opinie użytkowników trafiają najpierw do kolejki oczekujących. Adres serwera pobierany jest automatycznie. Token jest używany wyłącznie w sesji panelu; pierwsze logowanie wymaga tokenu właściciela.</p>
 <section class="panel"><label for="apiBase">Adres serwera opinii HTTPS</label><input id="apiBase" type="url" readonly placeholder="Automatyczne wykrywanie serwera…"><label for="adminToken">Token administratora</label><input id="adminToken" type="password" autocomplete="current-password"><div class="actions" style="margin-top:12px"><button id="connect" disabled>POŁĄCZ I POBIERZ OPINIE</button><button id="discover" type="button">SPRAWDŹ POŁĄCZENIE</button><button id="logout" class="reject" disabled>WYLOGUJ</button></div><p id="status" class="status" role="status" aria-live="polite"></p></section>
 <section id="queue" class="hidden"><div class="top"><h2>Wszystkie opinie</h2><button id="refresh">ODŚWIEŻ</button></div><div id="reviewItems"></div></section></main>
-<script src="service-runtime.js"></script>
+<script src="service-runtime.js?v=fix751"></script>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id);let token='';let api='';let verified='';
 function status(t){$('status').textContent=t;}
